@@ -2,6 +2,106 @@
 
 <PageTitle>Home</PageTitle>
 
-<h1>Hello, world!</h1>
+<div class="chat-container">
+    <h3>Simple AI Chat</h3>
+    <div class="messages">
+        @foreach (var msg in messages)
+        {
+            <div class="message @msg.Sender.ToLower()">
+                <strong>@msg.Sender:</strong> @((MarkupString)msg.Message)
+            </div>
+        }
+    </div>
+    <div class="input-area">
+        <input @bind="userInput" @onkeydown="HandleKeyDown" placeholder="Type your message..." disabled="@isLoading" />
+        <button @onclick="SendMessage" disabled="@isLoading">@(isLoading ? "Thinking..." : "Send")</button>
+    </div>
+</div>
 
-Welcome to your new app.
+<style>
+    .chat-container {
+        max-width: 600px;
+        margin: 0 auto;
+        padding: 20px;
+    }
+    .messages {
+        height: 400px;
+        overflow-y: auto;
+        border: 1px solid #ccc;
+        padding: 10px;
+        margin-bottom: 10px;
+    }
+    .message {
+        margin-bottom: 10px;
+    }
+    .you {
+        text-align: right;
+    }
+    .ai {
+        text-align: left;
+    }
+    .input-area {
+        display: flex;
+    }
+    input {
+        flex: 1;
+        padding: 10px;
+    }
+    button {
+        padding: 10px;
+        background-color: #007bff;
+        color: white;
+        border: none;
+        cursor: pointer;
+    }
+    button:disabled {
+        background-color: #ccc;
+        cursor: not-allowed;
+    }
+    input:disabled {
+        background-color: #f5f5f5;
+    }
+</style>
+
+@code {
+    private List<(string Sender, string Message)> messages = new();
+    private string userInput = "";
+    private bool isLoading = false;
+
+    [Inject]
+    private SMIC.RAG.Trial.Services.ChatService ChatService { get; set; } = null!;
+
+    private async Task SendMessage()
+    {
+        if (!string.IsNullOrWhiteSpace(userInput) && !isLoading)
+        {
+            var message = userInput;
+            userInput = "";
+            isLoading = true;
+
+            messages.Add(("You", message));
+
+            try
+            {
+                string response = await ChatService.GenerateResponseAsync(message);
+                messages.Add(("AI", response));
+            }
+            catch (Exception ex)
+            {
+                messages.Add(("AI", $"Sorry, I encountered an error: {ex.Message}"));
+            }
+            finally
+            {
+                isLoading = false;
+            }
+        }
+    }
+
+    private async Task HandleKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            await SendMessage();
+        }
+    }
+}
