@@ -1,65 +1,294 @@
 ﻿@page "/"
+@rendermode InteractiveServer
 
-<PageTitle>Home</PageTitle>
+<PageTitle>SMIC AI Assistant</PageTitle>
 
 <div class="chat-container">
-    <h3>Simple AI Chat</h3>
-    <div class="messages">
+    <div class="chat-header">
+        <h4>SMIC AI Assistant</h4>
+        <span class="subtitle">SM Investments Corporation — Document Search</span>
+    </div>
+
+    <div class="messages" @ref="messagesDiv">
+        @if (messages.Count == 0)
+        {
+            <div class="welcome">
+                <div class="welcome-icon">🔍</div>
+                <p><strong>Welcome!</strong></p>
+                <p>Ask me anything about SMIC corporate disclosures, financial reports, and investor documents.</p>
+                <div class="suggestions">
+                    <button class="suggestion" @onclick='() => SetAndSend("Show me the buy back transaction for March 2, 2026")'>Buy-back transactions March 2026</button>
+                    <button class="suggestion" @onclick='() => SetAndSend("Foreign ownership report February 2026")'>Foreign ownership Feb 2026</button>
+                    <button class="suggestion" @onclick='() => SetAndSend("Latest shareholder report")'>Latest shareholder report</button>
+                </div>
+            </div>
+        }
+
         @foreach (var msg in messages)
         {
             <div class="message @msg.Sender.ToLower()">
-                <strong>@msg.Sender:</strong> @((MarkupString)msg.Message)
+                <div class="avatar">@(msg.Sender == "You" ? "👤" : "🤖")</div>
+                <div class="bubble">
+                    <div class="sender">@msg.Sender</div>
+                    <div class="content">@((MarkupString)msg.Message)</div>
+                </div>
+            </div>
+        }
+
+        @if (isLoading)
+        {
+            <div class="message ai">
+                <div class="avatar">🤖</div>
+                <div class="bubble">
+                    <div class="sender">AI</div>
+                    <div class="content typing">
+                        <span class="dot"></span>
+                        <span class="dot"></span>
+                        <span class="dot"></span>
+                    </div>
+                </div>
             </div>
         }
     </div>
+
     <div class="input-area">
-        <input @bind="userInput" @onkeydown="HandleKeyDown" placeholder="Type your message..." disabled="@isLoading" />
-        <button @onclick="SendMessage" disabled="@isLoading">@(isLoading ? "Thinking..." : "Send")</button>
+        <input @bind="userInput" 
+               @bind:event="oninput"
+               @onkeydown="HandleKeyDown" 
+               placeholder="Ask about SMIC documents..." 
+               disabled="@isLoading" />
+        <button @onclick="SendMessage" disabled="@(isLoading || string.IsNullOrWhiteSpace(userInput))">
+            @if (isLoading)
+            {
+                <span class="spinner"></span>
+            }
+            else
+            {
+                <span>➤</span>
+            }
+        </button>
     </div>
 </div>
 
 <style>
+    * { box-sizing: border-box; }
+
     .chat-container {
-        max-width: 600px;
-        margin: 0 auto;
-        padding: 20px;
+        max-width: 700px;
+        margin: 20px auto;
+        border: 1px solid #e0e0e0;
+        border-radius: 12px;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        height: calc(100vh - 40px);
+        background: #ffffff;
+        box-shadow: 0 2px 12px rgba(0,0,0,0.08);
     }
+
+    .chat-header {
+        background: linear-gradient(135deg, #1a5c6b, #2a8a9b);
+        color: white;
+        padding: 16px 20px;
+    }
+
+    .chat-header h4 {
+        margin: 0;
+        font-size: 1.1rem;
+    }
+
+    .chat-header .subtitle {
+        font-size: 0.75rem;
+        opacity: 0.8;
+    }
+
     .messages {
-        height: 400px;
+        flex: 1;
         overflow-y: auto;
-        border: 1px solid #ccc;
-        padding: 10px;
-        margin-bottom: 10px;
+        padding: 16px;
+        background: #f8f9fa;
     }
+
+    .welcome {
+        text-align: center;
+        padding: 40px 20px;
+        color: #666;
+    }
+
+    .welcome-icon {
+        font-size: 2.5rem;
+        margin-bottom: 12px;
+    }
+
+    .welcome p {
+        margin: 4px 0;
+    }
+
+    .suggestions {
+        margin-top: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        align-items: center;
+    }
+
+    .suggestion {
+        background: white;
+        border: 1px solid #d0d0d0;
+        border-radius: 20px;
+        padding: 8px 16px;
+        font-size: 0.8rem;
+        color: #1a5c6b;
+        cursor: pointer;
+        transition: all 0.2s;
+    }
+
+    .suggestion:hover {
+        background: #1a5c6b;
+        color: white;
+        border-color: #1a5c6b;
+    }
+
     .message {
-        margin-bottom: 10px;
+        display: flex;
+        gap: 10px;
+        margin-bottom: 16px;
+        align-items: flex-start;
     }
-    .you {
+
+    .message.you {
+        flex-direction: row-reverse;
+    }
+
+    .avatar {
+        font-size: 1.3rem;
+        flex-shrink: 0;
+        width: 32px;
+        text-align: center;
+    }
+
+    .bubble {
+        max-width: 85%;
+        padding: 10px 14px;
+        border-radius: 12px;
+        line-height: 1.5;
+        font-size: 0.9rem;
+    }
+
+    .message.you .bubble {
+        background: #1a5c6b;
+        color: white;
+        border-bottom-right-radius: 4px;
+    }
+
+    .message.ai .bubble {
+        background: white;
+        color: #333;
+        border: 1px solid #e0e0e0;
+        border-bottom-left-radius: 4px;
+    }
+
+    .sender {
+        font-size: 0.7rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        margin-bottom: 4px;
+        opacity: 0.7;
+    }
+
+    .message.you .sender {
         text-align: right;
     }
-    .ai {
-        text-align: left;
+
+    .content a {
+        color: #1a5c6b;
+        text-decoration: underline;
     }
+
+    .typing {
+        display: flex;
+        gap: 4px;
+        padding: 4px 0;
+    }
+
+    .dot {
+        width: 8px;
+        height: 8px;
+        background: #999;
+        border-radius: 50%;
+        animation: bounce 1.4s infinite;
+    }
+
+    .dot:nth-child(2) { animation-delay: 0.2s; }
+    .dot:nth-child(3) { animation-delay: 0.4s; }
+
+    @@keyframes bounce {
+        0%, 60%, 100% { transform: translateY(0); }
+        30% { transform: translateY(-6px); }
+    }
+
     .input-area {
         display: flex;
+        padding: 12px;
+        gap: 8px;
+        background: white;
+        border-top: 1px solid #e0e0e0;
     }
-    input {
+
+    .input-area input {
         flex: 1;
-        padding: 10px;
+        padding: 12px 16px;
+        border: 1px solid #d0d0d0;
+        border-radius: 24px;
+        font-size: 0.9rem;
+        outline: none;
+        transition: border-color 0.2s;
     }
-    button {
-        padding: 10px;
-        background-color: #007bff;
-        color: white;
+
+    .input-area input:focus {
+        border-color: #1a5c6b;
+    }
+
+    .input-area input:disabled {
+        background: #f5f5f5;
+    }
+
+    .input-area button {
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
         border: none;
+        background: #1a5c6b;
+        color: white;
+        font-size: 1.1rem;
         cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: background 0.2s;
     }
-    button:disabled {
-        background-color: #ccc;
+
+    .input-area button:hover:not(:disabled) {
+        background: #2a8a9b;
+    }
+
+    .input-area button:disabled {
+        background: #ccc;
         cursor: not-allowed;
     }
-    input:disabled {
-        background-color: #f5f5f5;
+
+    .spinner {
+        width: 18px;
+        height: 18px;
+        border: 2px solid rgba(255,255,255,0.3);
+        border-top-color: white;
+        border-radius: 50%;
+        animation: spin 0.8s linear infinite;
+    }
+
+    @@keyframes spin {
+        to { transform: rotate(360deg); }
     }
 </style>
 
@@ -67,19 +296,25 @@
     private List<(string Sender, string Message)> messages = new();
     private string userInput = "";
     private bool isLoading = false;
+    private ElementReference messagesDiv;
 
     [Inject]
     private SMIC.RAG.Trial.Services.ChatService ChatService { get; set; } = null!;
+
+    [Inject]
+    private IJSRuntime JS { get; set; } = null!;
 
     private async Task SendMessage()
     {
         if (!string.IsNullOrWhiteSpace(userInput) && !isLoading)
         {
-            var message = userInput;
+            var message = userInput.Trim();
             userInput = "";
             isLoading = true;
+            StateHasChanged();
 
             messages.Add(("You", message));
+            await ScrollToBottom();
 
             try
             {
@@ -93,15 +328,33 @@
             finally
             {
                 isLoading = false;
+                await ScrollToBottom();
             }
         }
     }
 
+    private async Task SetAndSend(string text)
+    {
+        userInput = text;
+        await SendMessage();
+    }
+
     private async Task HandleKeyDown(KeyboardEventArgs e)
     {
-        if (e.Key == "Enter")
+        if (e.Key == "Enter" && !isLoading && !string.IsNullOrWhiteSpace(userInput))
         {
             await SendMessage();
         }
+    }
+
+    private async Task ScrollToBottom()
+    {
+        await Task.Delay(50);
+        try
+        {
+            await JS.InvokeVoidAsync("eval", 
+                "document.querySelector('.messages').scrollTop = document.querySelector('.messages').scrollHeight");
+        }
+        catch { }
     }
 }
