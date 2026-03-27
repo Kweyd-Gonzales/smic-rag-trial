@@ -42,7 +42,7 @@ public class ChatService
             QueryType = SearchQueryType.Semantic,
             SemanticSearch = new SemanticSearchOptions
             {
-                SemanticConfigurationName = "smic-ai-rag-semantic-configuration",
+                SemanticConfigurationName = "smic-rag-semantic-configuration",
                 QueryCaption = new QueryCaption(QueryCaptionType.Extractive),
                 QueryAnswer = new QueryAnswer(QueryAnswerType.Extractive)
             },
